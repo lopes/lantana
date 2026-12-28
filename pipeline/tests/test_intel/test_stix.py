@@ -512,6 +512,36 @@ class TestStixV15DurablePivot:
             )
         assert "vps-secret-node.example.net" not in str(exc_host.value)
 
+    def test_assert_no_infra_leaks_catches_ipv6_cidr_and_mapped_ipv4(self) -> None:
+        import pytest
+
+        reporting = _reporting()
+        reporting.redact.infrastructure_cidrs.append("2001:db8:cafe::/48")
+
+        # Compressed IPv6 member inside infrastructure IPv6 CIDR
+        v6_rep = _make_reputation().with_columns(
+            pl.Series("src_endpoint_ip", ["2001:db8:cafe::42", "198.51.100.22", "192.0.2.99"])
+        )
+        with pytest.raises(ValueError, match="Infrastructure IP leak") as exc_v6:
+            generate_bundle(
+                date(2026, 4, 25), reporting, v6_rep, _make_progression(), _make_clusters()
+            )
+        assert "2001:db8:cafe::42" not in str(exc_v6.value)
+
+        # IPv4-mapped IPv6 inside infrastructure IPv4 CIDR (10.50.99.0/24)
+        mapped_clusters = _make_clusters().with_columns(
+            pl.Series("shared_username", ["::ffff:10.50.99.222"])
+        )
+        with pytest.raises(ValueError, match="Infrastructure IP leak") as exc_mapped:
+            generate_bundle(
+                date(2026, 4, 25),
+                reporting,
+                _make_reputation(),
+                _make_progression(),
+                mapped_clusters,
+            )
+        assert "10.50.99.222" not in str(exc_mapped.value)
+
     def test_naive_datetime_first_seen_does_not_raise_typeerror(self) -> None:
         """Tz-naive first_seen values (production mixed-dataset Parquet) normalize to UTC."""
         naive_ts = datetime(2026, 4, 25, 14, 0, 1)  # intentionally tz-naive
