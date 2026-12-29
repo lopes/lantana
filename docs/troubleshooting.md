@@ -57,13 +57,13 @@ When debugging volume mounts in the `.container` files, verify the correct flags
 
 - `UserNS=keep-id:uid=<N>,gid=<N>`: Maps the host sensor user (`stigma`) to the container's worker UID (`999` for Cowrie) so host-mounted logs and artifacts stay cleanly owned by `stigma`.
 - `:Z`: SELinux/AppArmor private container security label. Prevents cross-container data leakage.
-- **Avoid `,U` on Lantana sensor bind mounts:** `,U` recursively `chown`s the host directory at container start, which races Dionaea's entrypoint and wipes host `u:vector:rX` POSIX ACLs on log dirs. Both Cowrie and Dionaea omit `,U` intentionally — see [`honeypots.md`](/docs/honeypots.md#container-model-and-constraints).
+- **Avoid `,U` on Lantana sensor bind mounts:** `,U` recursively `chown`s the host directory at container start, which races Dionaea's entrypoint and wipes host `u:vector:rX` POSIX ACLs on log dirs. Both Cowrie and Dionaea omit `,U` intentionally — see [`honeypots.md`](honeypots.md#container-model-and-constraints).
 
 ---
 
 ## Dionaea Sensor
 
-Lantana v1.5.1 runs our self-owned pinned, non-egressing image `ghcr.io/lopes/lantana-dionaea:v1.5.1` (with baked `dionaea.cfg` setting `modules=python,emu` + `processors=filter_emu`, `lantana_json`, `patch_http.py`, `patch_ftp.py`, non-destructive `entrypoint.sh`, `Pull=never`, and app-layer `healthcheck.py` + `HealthOnFailure=kill`). The checks below help diagnose capability, ASCII YAML, or ownership issues if a host drifts. See [`honeypots.md`](/docs/honeypots.md#container-model-and-constraints) for the load-bearing invariants.
+Lantana v1.5.1 runs our self-owned pinned, non-egressing image `ghcr.io/lopes/lantana-dionaea:v1.5.1` (with baked `dionaea.cfg` setting `modules=python,emu` + `processors=filter_emu`, `lantana_json`, `patch_http.py`, `patch_ftp.py`, non-destructive `entrypoint.sh`, `Pull=never`, and app-layer `healthcheck.py` + `HealthOnFailure=kill`). The checks below help diagnose capability, ASCII YAML, or ownership issues if a host drifts. See [`honeypots.md`](honeypots.md#container-model-and-constraints) for the load-bearing invariants.
 
 ### Symptom: Dionaea fails to bind privileged ports (`21`, `80`, `135`, `445`) or exits on startup
 
@@ -118,7 +118,7 @@ sqlite3.OperationalError: attempt to write a readonly database
 
 `:memory:` doesn't fix it (other on-disk state in the SIP module hits
 the same race). SIP is intentionally omitted from the current catalog for
-this reason — see [`honeypots.md`](/docs/honeypots.md#dionaea). If you see
+this reason — see [`honeypots.md`](honeypots.md#dionaea). If you see
 this error for any *other* service, the same root cause applies and
 the same `:memory:` / drop-from-catalog escape hatches are your
 options.
@@ -200,7 +200,7 @@ are unusual and worth pasting into a bug report.
 
 ## Cowrie Sensor
 
-Lantana v1.5.1 pins our self-owned, non-egressing `ghcr.io/lopes/lantana-cowrie:v1.5.1` image (`UID=999`, `GID=999`, `patch_offline.py`) with `Pull=never` and `UserNS=keep-id:uid=999,gid=999` in the Quadlet (see [`deploy-sensors`](/.agents/skills/deploy-sensors/SKILL.md)). Historical rolling tags (`cowrie/cowrie:latest`) bumped the in-container UID (`998 -> 999`), breaking mounts whose host files were not owned by `stigma`. Two failure modes flow from ownership drift — the second is silent:
+Lantana v1.5.1 pins our self-owned, non-egressing `ghcr.io/lopes/lantana-cowrie:v1.5.1` image (`UID=999`, `GID=999`, `patch_offline.py`) with `Pull=never` and `UserNS=keep-id:uid=999,gid=999` in the Quadlet (see [`deploy-sensors`](../.agents/skills/deploy-sensors/SKILL.md)). Historical rolling tags (`cowrie/cowrie:latest`) bumped the in-container UID (`998 -> 999`), breaking mounts whose host files were not owned by `stigma`. Two failure modes flow from ownership drift — the second is silent:
 
 ### Symptom: cowrie accepts logins but logs zero `cowrie.command.*` events
 
@@ -428,7 +428,7 @@ ssh -o PubkeyAuthentication=no -o IdentitiesOnly=yes -o StrictHostKeyChecking=no
 
 ## Third-Party Integrations
 
-Lantana's enrichment depends on four optional HTTP APIs (AbuseIPDB, Shodan, VirusTotal / GTI, GreyNoise) and one local MMDB dataset (MaxMind GeoLite2). Start with Vigil's **System Health (`/health`)** view for an at-a-glance summary of configured vs unconfigured keys, last-run errors, cooldown skip-windows, and on-disk GeoLite2 MMDB checks before dropping to CLI probes or `jq`. For the full integration catalog (endpoints, auth, free-tier limits, field extraction), see [`integrations.md`](/docs/integrations.md); for the role enrichment plays in the bronze → silver pipeline, see [`pipeline.md`](/docs/pipeline.md#31-bronze-to-silver-daily-enrichment).
+Lantana's enrichment depends on four optional HTTP APIs (AbuseIPDB, Shodan, VirusTotal / GTI, GreyNoise) and one local MMDB dataset (MaxMind GeoLite2). Start with Vigil's **System Health (`/health`)** view for an at-a-glance summary of configured vs unconfigured keys, last-run errors, cooldown skip-windows, and on-disk GeoLite2 MMDB checks before dropping to CLI probes or `jq`. For the full integration catalog (endpoints, auth, free-tier limits, field extraction), see [`integrations.md`](integrations.md); for the role enrichment plays in the bronze → silver pipeline, see [`pipeline.md`](pipeline.md#31-bronze-to-silver-daily-enrichment).
 
 ### Probe scripts
 
@@ -436,8 +436,8 @@ Two diagnostic scripts mirror the two enrichment paths. Both run from `pipeline/
 
 | Script | What it exercises | Default flags |
 |---|---|---|
-| [`scripts/probe-enrichment.py`](/scripts/probe-enrichment.py) | Live HTTP API call per provider, prints raw upstream response + normalized `EnrichmentResult.data` | `--ip <addr>` repeatable; `--hash <sha256>` for VT only; `--provider <name|all>`; `--secrets <path>`; `--no-raw`; `--insecure` |
-| [`scripts/probe-mmdb.py`](/scripts/probe-mmdb.py) | Downloads City + ASN MMDBs if missing (using `vault_apikey_maxmind` from `--secrets`), then queries them | `--ip <addr>` repeatable; `--mmdb-dir <path>` (auto-falls back to `/tmp/lantana/mmdb` off-collector); `--secrets <path>`; `--force-download`; `--no-raw`; `--insecure` |
+| [`scripts/probe-enrichment.py`](../scripts/probe-enrichment.py) | Live HTTP API call per provider, prints raw upstream response + normalized `EnrichmentResult.data` | `--ip <addr>` repeatable; `--hash <sha256>` for VT only; `--provider <name|all>`; `--secrets <path>`; `--no-raw`; `--insecure` |
+| [`scripts/probe-mmdb.py`](../scripts/probe-mmdb.py) | Downloads City + ASN MMDBs if missing (using `vault_apikey_maxmind` from `--secrets`), then queries them | `--ip <addr>` repeatable; `--mmdb-dir <path>` (auto-falls back to `/tmp/lantana/mmdb` off-collector); `--secrets <path>`; `--force-download`; `--no-raw`; `--insecure` |
 
 Both scripts auto-translate legacy vault key names (`vault_<service>_api_key`, `vault_maxmind_license_key`) to the current `vault_<type>_<service>` form, so a hand-written secrets file from before 2026-05 still parses — they print a stderr `[note: ...]` when translation kicks in.
 
@@ -467,7 +467,7 @@ Actual `error_type` values written by the runner (`_classify_http_error` + trans
 
 | `error_type` | Cause | Action |
 |---|---|---|
-| `rate_limit` | HTTP `429` — provider quota window exhausted | Not retried (`is_retryable_http_error` excludes 429 so `consecutive = 5` / `cumulative = 30` circuit breakers trip immediately). Retry after the provider window resets (cache covers 7d benign / 60–180d malicious — see [`docs/pipeline.md`](/docs/pipeline.md#31-bronze-to-silver-daily-enrichment)). |
+| `rate_limit` | HTTP `429` — provider quota window exhausted | Not retried (`is_retryable_http_error` excludes 429 so `consecutive = 5` / `cumulative = 30` circuit breakers trip immediately). Retry after the provider window resets (cache covers 7d benign / 60–180d malicious — see [`docs/pipeline.md`](pipeline.md#31-bronze-to-silver-daily-enrichment)). |
 | `auth_failed` | HTTP `401` / `403` — bad or revoked API key | Re-check `vault_apikey_<service>` and re-run `deploy_single.yml` with the `collector` tag. Fails fast on first hit (`CIRCUIT_BREAKER_AUTH_FAILED_THRESHOLD = 1`). |
 | `not_found` | HTTP `404` uncaught at provider layer | Logged at debug level (routine "IOC not in upstream dataset"). |
 | `http_4xx` | Other HTTP `4xx` (e.g. `400` bad request / missing param) | Fails fast without retry. Check the upstream API docs linked in `integrations.md` for contract changes. |

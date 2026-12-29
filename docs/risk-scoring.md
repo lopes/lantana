@@ -2,7 +2,7 @@
 
 This document is the analyst's reference for how Lantana v1.5 derives `risk_score` for every source IP in the gold layer. Open it when you're reading a Discord brief or a Vigil dashboard row and wondering *why this IP got this score*.
 
-> **Context:** per-provider sub-scores land in silver during the enrichment step described in [`pipeline.md`](/docs/pipeline.md), populated from the third-party APIs documented in [`integrations.md`](/docs/integrations.md). The gold composite (`risk_score`) is the single number consumed by STIX export, the Discord brief, and the Vigil dashboard.
+> **Context:** per-provider sub-scores land in silver during the enrichment step described in [`pipeline.md`](pipeline.md), populated from the third-party APIs documented in [`integrations.md`](integrations.md). The gold composite (`risk_score`) is the single number consumed by STIX export, the Discord brief, and the Vigil dashboard.
 
 ## TL;DR
 
@@ -171,7 +171,7 @@ is_benign_scanner = greynoise_riot | (greynoise_classification == "benign")
 
 ## Outbound IOC verification & anti-poisoning thresholds
 
-The same per-provider calibration above drives the verification gate in [`enrichment/allowlist.py`](/pipeline/src/lantana/enrichment/allowlist.py) for durable outbound observables (`extracted_iocs` -> STIX 2.1), preventing attackers who fingerprint offline honeypots from poisoning downstream feeds or blocklists:
+The same per-provider calibration above drives the verification gate in [`enrichment/allowlist.py`](../pipeline/src/lantana/enrichment/allowlist.py) for durable outbound observables (`extracted_iocs` -> STIX 2.1), preventing attackers who fingerprint offline honeypots from poisoning downstream feeds or blocklists:
 
 | IOC type | Corroboration required for `verified` (default STIX export) | Suppression overrides (always `suppressed`, never in STIX) |
 |---|---|---|
@@ -184,7 +184,7 @@ Every non-infrastructure extraction remains visible in Gold `extracted_iocs` and
 
 ## Downstream consumers
 
-Threshold constants live in [`intel/stix.py`](/pipeline/src/lantana/intel/stix.py) — `RISK_THRESHOLD = 40.0` (STIX inbound-IP gate and dashboard Medium-bucket floor) and `RISK_HIGH_THRESHOLD = 70.0` (dashboard High bucket). Every consumer imports these constants rather than hardcoding them.
+Threshold constants live in [`intel/stix.py`](../pipeline/src/lantana/intel/stix.py) — `RISK_THRESHOLD = 40.0` (STIX inbound-IP gate and dashboard Medium-bucket floor) and `RISK_HIGH_THRESHOLD = 70.0` (dashboard High bucket). Every consumer imports these constants rather than hardcoding them.
 
 | Consumer | Field read | Threshold / behaviour |
 |---|---|---|

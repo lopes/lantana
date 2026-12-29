@@ -50,7 +50,7 @@ This is a single-maintainer project.
 
 | Version | Status |
 |---|---|
-| `1.0.x / main` | Receives fixes |
+| `1.5.x / main` | Receives fixes |
 | Older minors | Unsupported — only the latest minor of the current major release receives fixes |
 
 ## Safe harbor
