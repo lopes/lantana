@@ -1,7 +1,8 @@
 """Self-contained Vigil HTML/JS renderer for the Lantana Intelligence Console.
 
 Air-gapped by construction:
-- References ONLY local ``/static/vigil.css`` and ``/static/plotly.min.js``.
+- References ONLY local ``/static/vigil.css``, ``/static/favicon.svg``, and
+  ``/static/plotly.min.js``.
 - Zero external CDNs, font hosts, or remote URLs.
 - All user/data text is HTML-escaped via ``html.escape`` and inline JSON
   escapes ``</`` to ``<\\/`` to prevent script breakout.
@@ -10,8 +11,10 @@ Air-gapped by construction:
 from __future__ import annotations
 
 import html as html_lib
+import importlib.metadata
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
@@ -34,6 +37,17 @@ NAV_ROUTES: tuple[tuple[str, str], ...] = (
     ("/intel", "Intel & Export"),
     ("/health", "Health"),
 )
+
+_FALLBACK_VERSION = "dev"
+
+
+@lru_cache(maxsize=1)
+def _package_version() -> str:
+    """Resolve the installed ``lantana-pipeline`` version with a safe fallback."""
+    try:
+        return importlib.metadata.version("lantana-pipeline")
+    except importlib.metadata.PackageNotFoundError:
+        return _FALLBACK_VERSION
 
 
 @dataclass(frozen=True)
@@ -665,6 +679,8 @@ def render_page(
     inline_js = _CONSOLE_JS.replace("__VIGIL_LIGHT__", safe_json_for_script(VIGIL_LIGHT)).replace(
         "__VIGIL_DARK__", safe_json_for_script(VIGIL_DARK)
     )
+    version = _package_version()
+    version_label = version if version.startswith(("v", "dev")) else f"v{version}"
 
     return (
         "<!DOCTYPE html>"
@@ -677,6 +693,7 @@ def render_page(
         "(function(){try{if(localStorage.getItem('vigil-theme')==='dark'){"
         "document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();"
         "</script>"
+        '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">'
         '<link rel="stylesheet" href="/static/vigil.css">'
         '<script src="/static/plotly.min.js" defer></script>'
         "</head>"
@@ -684,8 +701,10 @@ def render_page(
         '<header class="navbar">'
         '<div class="navbar-inner">'
         '<div class="navbar-left">'
-        f'<a class="navbar-brand" href="/overview?{qs}">Lantana '
-        '<span class="brand-tag">Intel Console</span></a>'
+        f'<a class="navbar-brand" href="/overview?{qs}">'
+        '<img src="/static/favicon.svg" alt="" width="20" height="20" '
+        'class="brand-logo" aria-hidden="true">'
+        'Lantana <span class="brand-tag">Intel Console</span></a>'
         f'<nav class="navbar-nav" aria-label="Primary">{"".join(nav_links)}</nav>'
         "</div>"
         '<div class="navbar-right">'
@@ -719,7 +738,8 @@ def render_page(
         "</div>"
         "</main>"
         '<footer class="nav-footer">'
-        "Lantana v1.5.1 · Self-contained air-gapped Vigil Console · Bound to 127.0.0.1"
+        f"Lantana {esc(version_label)} · Self-contained air-gapped Vigil Console "
+        "· Bound to 127.0.0.1"
         "</footer>"
         f"<script>{inline_js}</script>"
         "</body>"
