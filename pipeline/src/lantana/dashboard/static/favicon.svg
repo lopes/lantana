@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="lantana-logo-title">
+  <title id="lantana-logo-title">lantana logo</title>
+  <!-- Minimalist geometric Lantana 8-petal floral rosette with radial circuit vias -->
+  <g fill="none" stroke="#b57c00" stroke-linejoin="miter" stroke-miterlimit="6">
+    <!-- 8 radial chamfered petals -->
+    <path stroke-width="14" stroke-linecap="square" d="M 237.0 168.0 L 218.0 146.0 L 218.0 108.0 L 236.0 90.0 L 276.0 90.0 L 294.0 108.0 L 294.0 146.0 L 275.0 168.0 Z M 304.8 180.3 L 306.9 151.3 L 333.8 124.5 L 359.2 124.5 L 387.5 152.8 L 387.5 178.2 L 360.7 205.1 L 331.7 207.2 Z M 344.0 237.0 L 366.0 218.0 L 404.0 218.0 L 422.0 236.0 L 422.0 276.0 L 404.0 294.0 L 366.0 294.0 L 344.0 275.0 Z M 331.7 304.8 L 360.7 306.9 L 387.5 333.8 L 387.5 359.2 L 359.2 387.5 L 333.8 387.5 L 306.9 360.7 L 304.8 331.7 Z M 275.0 344.0 L 294.0 366.0 L 294.0 404.0 L 276.0 422.0 L 236.0 422.0 L 218.0 404.0 L 218.0 366.0 L 237.0 344.0 Z M 207.2 331.7 L 205.1 360.7 L 178.2 387.5 L 152.8 387.5 L 124.5 359.2 L 124.5 333.8 L 151.3 306.9 L 180.3 304.8 Z M 168.0 275.0 L 146.0 294.0 L 108.0 294.0 L 90.0 276.0 L 90.0 236.0 L 108.0 218.0 L 146.0 218.0 L 168.0 237.0 Z M 180.3 207.2 L 151.3 205.1 L 124.5 178.2 L 124.5 152.8 L 152.8 124.5 L 178.2 124.5 L 205.1 151.3 L 207.2 180.3 Z" />
+    <!-- Inner floral ring and central circuit diamond -->
+    <path stroke-width="12" stroke-linecap="square" d="M 281.3 195.0 L 317.0 230.7 L 317.0 281.3 L 281.3 317.0 L 230.7 317.0 L 195.0 281.3 L 195.0 230.7 L 230.7 195.0 Z" />
+    <path stroke-width="10" stroke-linecap="square" d="M 256.0 222.0 L 290.0 256.0 L 256.0 290.0 L 222.0 256.0 Z" />
+    <!-- Radial circuit traces -->
+    <path stroke-width="10" stroke-linecap="butt" d="M 256.0 119.0 L 256.0 59.0 M 352.9 159.1 L 395.3 116.7 M 393.0 256.0 L 453.0 256.0 M 352.9 352.9 L 395.3 395.3 M 256.0 393.0 L 256.0 453.0 M 159.1 352.9 L 116.7 395.3 M 119.0 256.0 L 59.0 256.0 M 159.1 159.1 L 116.7 116.7" />
+    <!-- Terminal and petal square circuit via nodes -->
+    <g stroke-width="6">
+      <rect x="248.0" y="248.0" width="16" height="16" />
+      <rect x="248.0" y="119.0" width="16" height="16" transform="rotate(0 256.0 127.0)" /><rect x="339.2" y="156.8" width="16" height="16" transform="rotate(45 347.2 164.8)" /><rect x="377.0" y="248.0" width="16" height="16" transform="rotate(90 385.0 256.0)" /><rect x="339.2" y="339.2" width="16" height="16" transform="rotate(135 347.2 347.2)" /><rect x="248.0" y="377.0" width="16" height="16" transform="rotate(180 256.0 385.0)" /><rect x="156.8" y="339.2" width="16" height="16" transform="rotate(225 164.8 347.2)" /><rect x="119.0" y="248.0" width="16" height="16" transform="rotate(270 127.0 256.0)" /><rect x="156.8" y="156.8" width="16" height="16" transform="rotate(315 164.8 164.8)" />
+      <rect x="247.0" y="41.0" width="18" height="18" transform="rotate(0 256.0 50.0)" /><rect x="392.7" y="101.3" width="18" height="18" transform="rotate(45 401.7 110.3)" /><rect x="453.0" y="247.0" width="18" height="18" transform="rotate(90 462.0 256.0)" /><rect x="392.7" y="392.7" width="18" height="18" transform="rotate(135 401.7 401.7)" /><rect x="247.0" y="453.0" width="18" height="18" transform="rotate(180 256.0 462.0)" /><rect x="101.3" y="392.7" width="18" height="18" transform="rotate(225 110.3 401.7)" /><rect x="41.0" y="247.0" width="18" height="18" transform="rotate(270 50.0 256.0)" /><rect x="101.3" y="101.3" width="18" height="18" transform="rotate(315 110.3 110.3)" />
+    </g>
+  </g>
+</svg>

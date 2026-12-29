@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import gzip
+import importlib.metadata
 import json
 import re
 import threading
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -384,6 +386,11 @@ class TestAirGappedVigilServer:
             body = raw.decode("utf-8")
             assert "/static/vigil.css" in body
             assert "/static/plotly.min.js" in body
+            assert '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">' in body
+            assert (
+                '<img src="/static/favicon.svg" alt="" width="20" height="20" '
+                'class="brand-logo" aria-hidden="true">'
+            ) in body
             assert "connect-src 'none'" in headers.get("content-security-policy", "")
             assert headers.get("x-frame-options") == "DENY"
 
@@ -501,6 +508,65 @@ class TestAirGappedVigilServer:
         assert "immutable" in headers_js.get("cache-control", "")
         assert len(js_bytes) > 100_000
 
+    def test_favicon_svg_and_ico_redirect_are_air_gapped(self, live_dashboard: str) -> None:
+        status_svg, headers_svg, svg_bytes = _fetch(f"{live_dashboard}/static/favicon.svg")
+        assert status_svg == 200
+        assert "image/svg+xml" in headers_svg["content-type"]
+        assert "max-age=86400" in headers_svg.get("cache-control", "")
+
+        svg_text = svg_bytes.decode("utf-8")
+        root = ET.fromstring(svg_bytes)
+        assert root.tag == "{http://www.w3.org/2000/svg}svg"
+        for forbidden in FORBIDDEN_EXTERNAL_REFS:
+            assert forbidden not in svg_text.lower()
+        external_urls = [
+            url
+            for url in re.findall(r"https?://[^\s\"'<>]+", svg_text, re.IGNORECASE)
+            if url != "http://www.w3.org/2000/svg"
+        ]
+        assert external_urls == []
+
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(
+                self,
+                req: urllib.request.Request,
+                fp: object,
+                code: int,
+                msg: str,
+                headers: object,
+                newurl: str,
+            ) -> None:
+                return None
+
+        opener = urllib.request.build_opener(_NoRedirect)
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            opener.open(f"{live_dashboard}/favicon.ico", timeout=5)
+        assert exc_info.value.code == 302
+        assert exc_info.value.headers.get("Location") == "/static/favicon.svg"
+
+        followed_status, followed_headers, followed_bytes = _fetch(f"{live_dashboard}/favicon.ico")
+        assert followed_status == 200
+        assert "image/svg+xml" in followed_headers["content-type"]
+        assert followed_bytes == svg_bytes
+
+    def test_navbar_logo_and_dynamic_footer_version(self, live_dashboard: str) -> None:
+        status, _, raw = _fetch(f"{live_dashboard}/overview?window=latest")
+        assert status == 200
+        body = raw.decode("utf-8")
+        expected_version = importlib.metadata.version("lantana-pipeline")
+        assert f"Lantana v{expected_version}" in body
+        assert '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">' in body
+        assert (
+            '<img src="/static/favicon.svg" alt="" width="20" height="20" '
+            'class="brand-logo" aria-hidden="true">'
+        ) in body
+
+        status_css, _, css_bytes = _fetch(f"{live_dashboard}/static/vigil.css")
+        assert status_css == 200
+        css = css_bytes.decode("utf-8")
+        assert ".brand-logo" in css
+        assert "flex-shrink: 0;" in css
+
     def test_downloads_stix_and_raw_iocs_csv_gz(self, live_dashboard: str) -> None:
         st_status, st_headers, st_bytes = _fetch(f"{live_dashboard}/download/stix?window=all")
         assert st_status == 200
@@ -559,6 +625,23 @@ def test_safe_json_for_script_blocks_html5_double_escape() -> None:
     assert "\\u003c" in encoded
     assert "\\u003e" in encoded
     assert json.loads(encoded)["payload"] == "<!--<script>alert(1)</script>"
+
+
+def test_footer_version_falls_back_when_package_metadata_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dynamic footer version resolves safely even without installed dist-info metadata."""
+    from lantana.dashboard.html import _package_version
+
+    def _raise_missing(_dist_name: str) -> str:
+        raise importlib.metadata.PackageNotFoundError("lantana-pipeline")
+
+    _package_version.cache_clear()
+    try:
+        monkeypatch.setattr(importlib.metadata, "version", _raise_missing)
+        assert _package_version() == "dev"
+    finally:
+        _package_version.cache_clear()
 
 
 def test_geography_world_map_is_fully_airgapped_without_scattergeo(live_dashboard: str) -> None:

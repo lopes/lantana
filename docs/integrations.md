@@ -7,7 +7,7 @@ Lantana enriches honeypot telemetry with external data from **five enrichment in
 
 This document is the single reference for how each integration works — endpoints/files, authentication, rate limits, docs links, and how to verify them end-to-end.
 
-For where enrichment fits in the pipeline (bronze → silver, OCSF normalization, OPSEC redaction), see [`pipeline.md`](/docs/pipeline.md). For how the vault carries provider keys, see [`setup.md`](/docs/setup.md#5-create-the-vault).
+For where enrichment fits in the pipeline (bronze → silver, OCSF normalization, OPSEC redaction), see [`pipeline.md`](pipeline.md). For how the vault carries provider keys, see [`setup.md`](setup.md#5-create-the-vault).
 
 ---
 
@@ -41,7 +41,7 @@ All four HTTP providers accept an IPv4 / IPv6 address. VirusTotal / GTI addition
 Free IP→geography and IP→ASN database from MaxMind. Used by **Vector** (not the Python pipeline) to tag every event with `.geo.*` fields at the moment of ingest — country, region, city, lat/long, timezone, ASN, ISP. This happens at wire speed; the daily Python pipeline never queries MaxMind directly.
 
 - **Files:** `/var/lib/lantana/collector/geoip/GeoLite2-City.mmdb` and `GeoLite2-ASN.mmdb`
-- **How Vector loads them:** as `enrichment_tables` in [`receive.vector.yaml.j2`](/config/ansible/roles/profile_collector/templates/receive.vector.yaml.j2). The VRL transform `enrich_geo` looks up `.src_ip` against both tables and writes `.geo.*` fields.
+- **How Vector loads them:** as `enrichment_tables` in [`receive.vector.yaml.j2`](../config/ansible/roles/profile_collector/templates/receive.vector.yaml.j2). The VRL transform `enrich_geo` looks up `.src_ip` against both tables and writes `.geo.*` fields.
 - **Download:** Ansible role `profile_collector` downloads the City + ASN tarballs at deploy time using `vault_apikey_maxmind` (see vault layout below). A monthly cron at 02:30 UTC on the 1st refreshes them and restarts Vector.
 - **License:** free **with** account signup. See [maxmind.com/en/geolite2/signup](https://www.maxmind.com/en/geolite2/signup). After signup: Account → Manage License Keys → Generate new license key.
 - **Docs:** https://dev.maxmind.com/geoip/docs/databases/city-and-country
@@ -68,7 +68,7 @@ Community-driven abuse reporting database. We use it to surface IPs with known a
 - **Endpoint:** `GET https://api.abuseipdb.com/api/v2/check`
 - **Auth:** `Key: <api_key>` header
 - **Query params:** `ipAddress`, `maxAgeInDays=90`
-- **Provider file:** [`abuseipdb.py`](/pipeline/src/lantana/enrichment/providers/abuseipdb.py)
+- **Provider file:** [`abuseipdb.py`](../pipeline/src/lantana/enrichment/providers/abuseipdb.py)
 - **Free-tier limit:** 1000 checks/day
 - **Docs:** https://docs.abuseipdb.com/
 
@@ -82,7 +82,7 @@ Community-driven abuse reporting database. We use it to surface IPs with known a
 
 Country/ISP/domain are intentionally NOT extracted — MaxMind GeoIP is the source of truth for geo/network attribution, and duplicates created downstream conflicts (commit `328f3aa`).
 
-**Risk-score derivation:** see [risk-scoring.md § AbuseIPDB](/docs/risk-scoring.md#abuseipdb).
+**Risk-score derivation:** see [risk-scoring.md § AbuseIPDB](risk-scoring.md#abuseipdb).
 
 ### Shodan
 
@@ -90,7 +90,7 @@ Internet-wide scanner. We use it for open-port + service + ASN attribution on at
 
 - **Endpoint:** `GET https://api.shodan.io/shodan/host/{ip}`
 - **Auth:** `key=<api_key>` query parameter (not a header)
-- **Provider file:** [`shodan.py`](/pipeline/src/lantana/enrichment/providers/shodan.py)
+- **Provider file:** [`shodan.py`](../pipeline/src/lantana/enrichment/providers/shodan.py)
 - **Free-tier limit:** ~100 host lookups per month on the Membership plan
 - **Docs:** https://developer.shodan.io/api
 
@@ -105,7 +105,7 @@ Internet-wide scanner. We use it for open-port + service + ASN attribution on at
 | `shodan_asn`          | `asn`                | AS number (`AS<n>` form) |
 | `shodan_risk_score`   | computed             | Tri-state: 0 / 25 (ports only) / 100 (CVE present) |
 
-**Risk-score derivation:** see [risk-scoring.md § Shodan](/docs/risk-scoring.md#shodan).
+**Risk-score derivation:** see [risk-scoring.md § Shodan](risk-scoring.md#shodan).
 
 ### VirusTotal
 
@@ -117,7 +117,7 @@ Multi-vendor aggregator (90+ AV/blocklist engines) with optional commercial **Go
   - URL:    `GET https://www.virustotal.com/api/v3/urls/{base64url_no_pad}`
   - Domain: `GET https://www.virustotal.com/api/v3/domains/{domain}`
 - **Auth:** `x-apikey: <api_key>` header (`vault_apikey_virustotal`, or `vault_apikey_gti` when `gti_enabled: true`) + `x-tool: Lantana`.
-- **Provider file:** [`virustotal.py`](/pipeline/src/lantana/enrichment/providers/virustotal.py)
+- **Provider file:** [`virustotal.py`](../pipeline/src/lantana/enrichment/providers/virustotal.py)
 - **Free-tier limit:** 4 requests per minute, 500 per day (`VT_FREE_DAILY_REQUEST_BUDGET = 480`), paced by `_AsyncRateLimiter` across one unified priority queue: malware hashes → outbound C2 IPs → post-auth stager URLs & domains → behaviorally-ranked inbound IPs.
 - **Commercial GTI mode (opt-in):** Off by default (`gti_enabled: false`). When enabled with `vault_apikey_gti`, adds GTI relationship queries (`associations,threat_actors,malware_families,vulnerabilities`) and surfaces Mandiant verdicts/associations gated at confidence `>= 75` (`GTI_ASSOCIATION_MIN_CONFIDENCE`). Free-tier deployments never hit commercial-only endpoints.
 - **HTTP 404 behaviour:** Returns `"vt_status": "not_found"` with zero counts and `*_risk_score: None` (never `0.0`), preventing dilution of other providers' verdicts.
@@ -134,7 +134,7 @@ Multi-vendor aggregator (90+ AV/blocklist engines) with optional commercial **Go
 | `vt_as_owner`            | `data.attributes.as_owner` |
 | `virustotal_risk_score`  | computed — bucketed from `vt_malicious_count` (`None` on 404) |
 
-**Risk-score derivation:** see [risk-scoring.md § VirusTotal](/docs/risk-scoring.md#virustotal-ip--domain).
+**Risk-score derivation:** see [risk-scoring.md § VirusTotal](risk-scoring.md#virustotal-ip--domain).
 
 **Fields we extract into silver (hash — 7 columns, plus optional GTI fields):**
 
@@ -156,7 +156,7 @@ Internet background-noise classifier — identifies IPs that scan the entire int
 
 - **Endpoint:** `GET https://api.greynoise.io/v3/community/{ip}`
 - **Auth:** `key: <api_key>` header — **optional**. The community endpoint accepts anonymous requests; a key only raises the rate limit.
-- **Provider file:** [`greynoise.py`](/pipeline/src/lantana/enrichment/providers/greynoise.py)
+- **Provider file:** [`greynoise.py`](../pipeline/src/lantana/enrichment/providers/greynoise.py)
 - **Free-tier limit:** 50 searches per 7 days (shared with the Visualizer)
 - **Docs:**
   - Community API (what we use): https://docs.greynoise.io/docs/using-the-greynoise-community-api
@@ -176,13 +176,13 @@ Internet background-noise classifier — identifies IPs that scan the entire int
 
 **HTTP 404 behaviour.** A 404 from this endpoint means "IP not in dataset," not an error. The provider returns a normalized result with `greynoise_classification: "unknown"`, false booleans, and **`greynoise_risk_score: None`** (so unindexed IPs never dilute other providers' scores). Don't treat 404 as a pipeline failure.
 
-**Risk-score derivation:** see [risk-scoring.md § GreyNoise](/docs/risk-scoring.md#greynoise-false-positive-brake). Note: RIOT and `benign` act as the false-positive brake — pure scanners drop to `risk_score=0`, and interactive hits drop to `behavioral/2` and stay out of STIX inbound IP indicators.
+**Risk-score derivation:** see [risk-scoring.md § GreyNoise](risk-scoring.md#greynoise-false-positive-brake). Note: RIOT and `benign` act as the false-positive brake — pure scanners drop to `risk_score=0`, and interactive hits drop to `behavioral/2` and stay out of STIX inbound IP indicators.
 
 ---
 
 ## 3. Enablement and Vault Layout
 
-The vault key `vault_apikey_<service>` controls per-provider behaviour. The rendered `secrets.json` on the collector uses the same keys verbatim, including `vault_apikey_maxmind`, `vault_apikey_gti`, and `gti_enabled` — see [Vault ↔ secrets.json nomenclature](/docs/pipeline.md#73-vault--secretsjson-nomenclature). Every enrichment provider is **optional**:
+The vault key `vault_apikey_<service>` controls per-provider behaviour. The rendered `secrets.json` on the collector uses the same keys verbatim, including `vault_apikey_maxmind`, `vault_apikey_gti`, and `gti_enabled` — see [Vault ↔ secrets.json nomenclature](pipeline.md#73-vault--secretsjson-nomenclature). Every enrichment provider is **optional**:
 
 | Vault line state | AbuseIPDB / Shodan / VirusTotal | Commercial GTI | GreyNoise | MaxMind |
 |---|---|---|---|---|
@@ -200,8 +200,8 @@ You can inspect every integration's active mode (`Configured`, `Configured (GTI)
 
 Two probe scripts mirror the two enrichment paths:
 
-- [`scripts/probe-enrichment.py`](/scripts/probe-enrichment.py) — HTTP API providers (AbuseIPDB, Shodan, VirusTotal, GreyNoise).
-- [`scripts/probe-mmdb.py`](/scripts/probe-mmdb.py) — local MaxMind MMDB files (GeoLite2 City + ASN).
+- [`scripts/probe-enrichment.py`](../scripts/probe-enrichment.py) — HTTP API providers (AbuseIPDB, Shodan, VirusTotal, GreyNoise).
+- [`scripts/probe-mmdb.py`](../scripts/probe-mmdb.py) — local MaxMind MMDB files (GeoLite2 City + ASN).
 
 Both produce raw + normalized output side by side so you can compare against the provider's UI (HTTP) or against another lookup tool (MMDB). The example IPs throughout this section use RFC 5737 documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`); swap them for an IP your providers will actually have records on when you run the probe.
 

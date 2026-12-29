@@ -202,8 +202,13 @@ pre code {
   letter-spacing: -0.02em;
   color: var(--w-heading);
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.45rem;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-logo {
+  display: block;
+  flex-shrink: 0;
 }
 
 .brand-tag {

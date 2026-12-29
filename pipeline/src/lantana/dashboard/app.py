@@ -2,8 +2,9 @@
 
 Binds strictly to ``127.0.0.1:8501`` (OPSEC Layer 3: access only over an SSH
 local port-forward ``ssh -L 8501:localhost:8501``). Zero external network
-requests — serves ``/static/vigil.css`` from package data and
-``/static/plotly.min.js`` directly from ``plotly.offline.get_plotlyjs()``.
+requests — serves ``/static/vigil.css`` and ``/static/favicon.svg`` from
+package data and ``/static/plotly.min.js`` directly from
+``plotly.offline.get_plotlyjs()``.
 """
 
 from __future__ import annotations
@@ -101,6 +102,12 @@ _CSP_HEADER = (
 def _load_vigil_css_bytes() -> bytes:
     css_file = resources.files("lantana.dashboard.static").joinpath("vigil.css")
     return css_file.read_bytes()
+
+
+@lru_cache(maxsize=1)
+def _load_favicon_svg_bytes() -> bytes:
+    svg_file = resources.files("lantana.dashboard.static").joinpath("favicon.svg")
+    return svg_file.read_bytes()
 
 
 @lru_cache(maxsize=1)
@@ -1591,6 +1598,20 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 content_type="application/javascript; charset=utf-8",
                 extra_headers={"Cache-Control": "public, max-age=86400, immutable"},
             )
+            return
+
+        if route == "/static/favicon.svg":
+            self._send_bytes(
+                _load_favicon_svg_bytes(),
+                content_type="image/svg+xml; charset=utf-8",
+                extra_headers={"Cache-Control": "public, max-age=86400"},
+            )
+            return
+
+        if route == "/favicon.ico":
+            self.send_response(HTTPStatus.FOUND)
+            self.send_header("Location", "/static/favicon.svg")
+            self.end_headers()
             return
 
         if route in _LEGACY_ROUTE_REDIRECTS:

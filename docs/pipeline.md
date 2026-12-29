@@ -74,7 +74,7 @@ For each dataset (`cowrie`, `suricata`, `nftables`, `dionaea`):
 
 1. **Read bronze** NDJSON via streaming `\x00`-safe ingestion (`read_bronze_ndjson`) for every dataset into Polars DataFrames (`lantana_json` emits attributed `dionaea.binary.captured` rows carrying `src_ip`, SHA-256 `shasum`, and `download_url` directly into Bronze; `nectar` never reads `/var/lib/lantana/sensor/`, keeping single-node and multi-node enrichment 100% identical).
 2. **Extract IOCs globally** across all datasets from Bronze — unique inbound source IPs (sorted by behavioral engagement priority), malware SHA-256 hashes, outbound C2 IPs, and post-auth stager URLs & domains (`enrichment/ioc.py`). An IOC appearing in multiple datasets is queried once, not twice.
-3. **OPSEC-filter & benign-infra quota hygiene** — Filter all IOCs against `RedactionConfig` (`infrastructure_ips`, derived variants, `infrastructure_cidrs`, `infrastructure_hostnames`, plus non-routable RFC 1918 / loopback / link-local / ULA ranges) so operation-owned addresses and hostnames never reach an external provider. Before queuing outbound C2 IPs, stager URLs, and stager domains for external lookups, [`enrichment/allowlist.py`](/pipeline/src/lantana/enrichment/allowlist.py) also skips static known-benign targets (public DNS resolvers like `1.1.1.1`/`8.8.8.8`, recon/utility hosts like `ifconfig.me`, shared-hosting apex domains like `raw.githubusercontent.com`, and operator-configured `reporting.stix.allowlist_*`) to protect free-tier API quotas — while still enriching path-specific URLs on shared hosts (e.g. `https://raw.githubusercontent.com/<user>/<repo>/<payload>`). Raw non-infrastructure extractions are still preserved in Gold `extracted_iocs`.
+3. **OPSEC-filter & benign-infra quota hygiene** — Filter all IOCs against `RedactionConfig` (`infrastructure_ips`, derived variants, `infrastructure_cidrs`, `infrastructure_hostnames`, plus non-routable RFC 1918 / loopback / link-local / ULA ranges) so operation-owned addresses and hostnames never reach an external provider. Before queuing outbound C2 IPs, stager URLs, and stager domains for external lookups, [`enrichment/allowlist.py`](../pipeline/src/lantana/enrichment/allowlist.py) also skips static known-benign targets (public DNS resolvers like `1.1.1.1`/`8.8.8.8`, recon/utility hosts like `ifconfig.me`, shared-hosting apex domains like `raw.githubusercontent.com`, and operator-configured `reporting.stix.allowlist_*`) to protect free-tier API quotas — while still enriching path-specific URLs on shared hosts (e.g. `https://raw.githubusercontent.com/<user>/<repo>/<payload>`). Raw non-infrastructure extractions are still preserved in Gold `extracted_iocs`.
 4. **Query optional enrichment providers** cache-first with token-bucket pacing (`_AsyncRateLimiter` honoring `provider.rate_limit()`):
    - AbuseIPDB (abuse confidence, report count) — IPs (optional; skipped cleanly if key unset)
    - GreyNoise (classification, noise/riot status, last seen, label) — IPs — see [Provider auth modes](#72-provider-auth-modes)
@@ -118,7 +118,7 @@ left-joined back onto bronze by src_ip → silver Parquet row:
     { src_ip, timestamp, eventid, ..., geo.*, abuseipdb_*, shodan_*, vt_*, greynoise_* }
 ```
 
-The runner code lives in [`enrichment/runner.py`](/pipeline/src/lantana/enrichment/runner.py); IOC extraction helpers in [`enrichment/ioc.py`](/pipeline/src/lantana/enrichment/ioc.py):
+The runner code lives in [`enrichment/runner.py`](../pipeline/src/lantana/enrichment/runner.py); IOC extraction helpers in [`enrichment/ioc.py`](../pipeline/src/lantana/enrichment/ioc.py):
 
 - `_enrich_iocs_with_provider(provider_name, provider, ioc_type, iocs, cache, errors)` iterates IOCs of one type for one provider. For each IOC: cache-first; on miss it acquires a token from `_AsyncRateLimiter`, calls `provider.enrich_ip/hash/url/domain(value)`, caches the result, and appends to the returned list. Exceptions don't propagate — they're recorded into the error file and the IOC is omitted from that provider's result list. Returns `(results, cache_hits)`.
 - `_build_lookup(results)` collapses a flat list of `EnrichmentResult` into a per-value merged dict (multiple providers' fields for the same IOC are merged into one entry).
@@ -133,7 +133,7 @@ Entry point: `lantana-transform` (systemd timer: `lantana-transform.timer` at `0
 
 Reads all silver Parquet for the target date (cross-dataset), collects into a single DataFrame, and computes **seven** gold tables with pinned explicit schemas: daily aggregate statistics (`daily_summary`), per-IP monotonic risk scoring (`ip_reputation` — see §3.2.1), behavioral progression staging (`behavioral_progression`: scan -> credential -> authenticated -> interactive), credential-sharing campaign clusters (`campaign_clusters`), geographic distribution (`geographic_summary`), real IDS detection findings excluding Suricata decoder SIDs `2200000-2260999` (`detection_findings`), and durable IOC inventory (`extracted_iocs`: outbound C2 IPs, post-auth stager URLs & domains, malware SHA-256 hashes with `vhash` clustering, and persistent SSH public-key fingerprints — hydrating multi-provider cache verdicts across VT/GTI, GreyNoise, and AbuseIPDB, and tagging every row with `verification_status` / `verification_reason` with zero raw data loss). Multi-day rollups are derived on demand in the Vigil dashboard across any chosen window (`1d` / `7d` / `30d` / `custom` / `all`) via `read_gold_range()`.
 
-Gold tables are the single source of truth for all downstream output (STIX, reports, dashboard). Each table is a pure DataFrame transform — no side effects, no external calls. If any Gold table fails to build, `transform/runner.py` records `transform_failed` in `enrichment_errors.json` and exits non-zero so partial failures are never silent. See [`transform/metrics.py`](/pipeline/src/lantana/transform/metrics.py) and [`transform/runner.py`](/pipeline/src/lantana/transform/runner.py).
+Gold tables are the single source of truth for all downstream output (STIX, reports, dashboard). Each table is a pure DataFrame transform — no side effects, no external calls. If any Gold table fails to build, `transform/runner.py` records `transform_failed` in `enrichment_errors.json` and exits non-zero so partial failures are never silent. See [`transform/metrics.py`](../pipeline/src/lantana/transform/metrics.py) and [`transform/runner.py`](../pipeline/src/lantana/transform/runner.py).
 
 #### 3.2.1 Risk score composition
 
@@ -149,7 +149,7 @@ Per-IP scoring lives in two layers — per-provider sub-scores in silver (one co
 | `behavioral_risk_score` | Gold | Honeypot activity (`+25 auth_success +25 cmd +25 non-probe dl +15 real finding +min(auth_attempts,100)*0.1`) |
 | `risk_score` | Gold (final) | Pure scan (`behavioral == 0`): `0` (RIOT/`benign`) or `enrichment * 0.35 <= 35`; interactive (`behavioral > 0`): `behavioral / 2` (RIOT/`benign`) or `max(behavioral, 0.5*behavioral + 0.5*enrichment)` |
 
-For full formulas, worked examples, and the FAQ, see [docs/risk-scoring.md](/docs/risk-scoring.md).
+For full formulas, worked examples, and the FAQ, see [docs/risk-scoring.md](risk-scoring.md).
 
 ### 3.3 Intelligence Output
 
@@ -157,7 +157,7 @@ All three output channels read exclusively from gold tables (already OPSEC-redac
 
 #### STIX 2.1 Bundles
 
-Generated from gold data via [`intel/stix.py`](/pipeline/src/lantana/intel/stix.py) and gated by [`enrichment/allowlist.py`](/pipeline/src/lantana/enrichment/allowlist.py). Pivots from noisy inbound scanners to verified durable attacker infrastructure drawn from `extracted_iocs`, while defending downstream blocklists against attacker feed poisoning:
+Generated from gold data via [`intel/stix.py`](../pipeline/src/lantana/intel/stix.py) and gated by [`enrichment/allowlist.py`](../pipeline/src/lantana/enrichment/allowlist.py). Pivots from noisy inbound scanners to verified durable attacker infrastructure drawn from `extracted_iocs`, while defending downstream blocklists against attacker feed poisoning:
 
 - **First-party observed artifacts (always `verified`, 90d `valid_until`):** all daily non-probe, non-persistence malware SHA-256 hashes (grouped by VT `vhash` cluster with `Malware` SDOs and confidence-gated GTI `ThreatActor` links when enabled) and persistent OpenSSH public-key fingerprints.
 - **Outbound network IOCs (`c2_ip`, `stager_url`, `stager_domain`) — verified-by-default anti-poisoning gate:**
@@ -175,30 +175,30 @@ Generated from gold data via [`intel/stix.py`](/pipeline/src/lantana/intel/stix.
 - **Transient inbound attacker IPs:** strictly gated on `behavioral_risk_score > 0` AND `risk_score >= 40` (excluding GreyNoise RIOT and `benign` scanners), with explicit 7-day `valid_until`.
 - **Campaigns & Relationships:** credential-sharing clusters and graph links, wrapped in a TLP-marked `Report` (zero bogus HTTP-pattern rules; zero benign-scanner Threat Actors).
 
-OPSEC enforcement: `_assert_no_infra_leaks()` in [`intel/stix.py`](/pipeline/src/lantana/intel/stix.py) asserts Layer-3 absence of all infrastructure IPs, CIDR members, variants, and hostnames in serialized STIX 2.1 JSON (reporting SHA-256 prefixes only on failure). Available via the Vigil dashboard (`/intel`, `/download/stix`) or programmatic API.
+OPSEC enforcement: `_assert_no_infra_leaks()` in [`intel/stix.py`](../pipeline/src/lantana/intel/stix.py) asserts Layer-3 absence of all infrastructure IPs, CIDR members, variants, and hostnames in serialized STIX 2.1 JSON (reporting SHA-256 prefixes only on failure). Available via the Vigil dashboard (`/intel`, `/download/stix`) or programmatic API.
 
 #### Discord Intel Reports & Dead-Man's-Switch
 
-Generated from gold data via [`notify/report.py`](/pipeline/src/lantana/notify/report.py), sent via `lantana-report` (`lantana-report.timer` at `06:00 UTC` daily, merged with the legacy `lantana-alert` flow — embed colour follows max severity, brief always posts). Includes stateless D-1/D-2 dataset silence detection (`evaluate_liveness_alerts()` in `notify/alerts.py`, using `expected_datasets` auto-derived from `sensor_honeypots` + `['suricata', 'nftables']` in `reporting.json.j2`), read-only OPSEC-safe blocked sensor egress detection (`notify/egress.py` parsing dedicated kernel-only `sensor-egress.log` without ever emitting `SRC=`/WAN IPs, escalating non-canary drops to Critical `sensor_egress_blocked`), live collector disk usage (`statvfs` usable `%` via `prune.py`), systemd unit `StepTiming` (highlighting failed units), key metrics, geographic origin, escalation funnel, top attackers with score decomposition, campaign clusters, detection highlights, malware captured, and top credentials/commands. The brief footer points at the Vigil dashboard's `/intel` view for the durable IOC inventory, STIX 2.1 bundle, and raw IOC CSV.gz.
+Generated from gold data via [`notify/report.py`](../pipeline/src/lantana/notify/report.py), sent via `lantana-report` (`lantana-report.timer` at `06:00 UTC` daily, merged with the legacy `lantana-alert` flow — embed colour follows max severity, brief always posts). Includes stateless D-1/D-2 dataset silence detection (`evaluate_liveness_alerts()` in `notify/alerts.py`, using `expected_datasets` auto-derived from `sensor_honeypots` + `['suricata', 'nftables']` in `reporting.json.j2`), read-only OPSEC-safe blocked sensor egress detection (`notify/egress.py` parsing dedicated kernel-only `sensor-egress.log` without ever emitting `SRC=`/WAN IPs, escalating non-canary drops to Critical `sensor_egress_blocked`), live collector disk usage (`statvfs` usable `%` via `prune.py`), systemd unit `StepTiming` (highlighting failed units), key metrics, geographic origin, escalation funnel, top attackers with score decomposition, campaign clusters, detection highlights, malware captured, and top credentials/commands. The brief footer points at the Vigil dashboard's `/intel` view for the durable IOC inventory, STIX 2.1 bundle, and raw IOC CSV.gz.
 
-Section captions and dashboard help drawers share one source — `WhatWhyHow` triplets in [`notify/explanations.py`](/pipeline/src/lantana/notify/explanations.py) (`BRIEF_SECTIONS` + `METRICS`).
+Section captions and dashboard help drawers share one source — `WhatWhyHow` triplets in [`notify/explanations.py`](../pipeline/src/lantana/notify/explanations.py) (`BRIEF_SECTIONS` + `METRICS`).
 
 #### Vigil Operator Dashboard
 
 Entry point: `lantana-dashboard` (`lantana.dashboard.app`). Self-contained, air-gapped stdlib `ThreadingHTTPServer` themed with a local `vigil.css` and serving Plotly JS locally from `/static/plotly.min.js` (zero Streamlit, zero Pandas, zero external CDNs or fonts, strict `connect-src 'none'` CSP).
 
-Binds strictly to `127.0.0.1:8501` (OPSEC Layer 3 — never exposed externally; reach via `ssh -L 8501:127.0.0.1:8501`). Supports 5 date windows (`Day`, `7d`, `30d`, `Custom range`, `All`) across 5 CTI-grouped views: `/overview`, `/attackers` (IP risk + Geo/ASNs), `/behavior` (progression, credentials/campaigns & Suricata findings), `/intel` (durable IOCs + STIX 2.1 & raw CSV.gz exports), and `/health` (with `302` redirects for legacy paths and on-demand `/download/stix` and `/download/iocs.csv.gz` streams). See [`validation.md` §7.3 → "Vigil dashboard"](/docs/validation.md#73-vigil-dashboard).
+Binds strictly to `127.0.0.1:8501` (OPSEC Layer 3 — never exposed externally; reach via `ssh -L 8501:127.0.0.1:8501`). Supports 5 date windows (`Latest`, `Last 7d`, `Last 30d`, `Custom Range`, `All-Time`) across 5 CTI-grouped views: `/overview`, `/attackers` (IP risk + Geo/ASNs), `/behavior` (progression, credentials/campaigns & Suricata findings), `/intel` (durable IOCs + STIX 2.1 & raw CSV.gz exports), and `/health` (with `302` redirects for legacy paths and on-demand `/download/stix` and `/download/iocs.csv.gz` streams). See [`validation.md` §7.3 → "Vigil dashboard"](validation.md#73-vigil-dashboard).
 
 #### Verification playbooks
 
 Four Ansible playbooks codify the post-deploy invariants:
 
-* [`config/ansible/tests/validate-single-node.yml`](/config/ansible/tests/validate-single-node.yml) — runs immediately after `deploy_single.yml`. Asserts users, SSH, `ltn0`, nftables meters, NIC offloads (`ethtool`), non-root Suricata, logrotate, GeoIP cron, and the pipeline systemd units/timers.
-* [`config/ansible/tests/validate-sensor-runtime.yml`](/config/ansible/tests/validate-sensor-runtime.yml) — runs after `deploy_honeypots.yml` with a ~30 s settle window. Asserts Quadlet ownership invariants, container Health (`healthy`), zero log-plugin failure tracebacks, worker write FDs on `cowrie.json` / `dionaea.json`, fresh bronze NDJSON, and zero orphan-UID files.
-* [`config/ansible/tests/validate-canaries.yml`](/config/ansible/tests/validate-canaries.yml) — injects active synthetic probes proving Vector 1-in-1-out delivery, Layer-1 edge filtering (`::1`, RFC 1918, host WAN dropped), and Suricata `sid:9000004` detection with zero TCPv4 invalid-checksum alerts.
-* [`config/ansible/tests/validate-pipeline-cycle.yml`](/config/ansible/tests/validate-pipeline-cycle.yml) — runs after the first 06:00 UTC cycle. Asserts each pipeline unit's `Result=success`, `run_summary` in journal, silver parquet for all expected datasets, all **7** gold tables (including `extracted_iocs`), `.provider_state.json`, zero API-key residue in `enrichment_errors.json`, per-provider risk scores in silver, monotonic composite + scanner cap + GreyNoise RIOT invariants. `target_date` defaults to yesterday UTC; override via `-e target_date=YYYY-MM-DD`.
+* [`config/ansible/tests/validate-single-node.yml`](../config/ansible/tests/validate-single-node.yml) — runs immediately after `deploy_single.yml`. Asserts users, SSH, `ltn0`, nftables meters, NIC offloads (`ethtool`), non-root Suricata, logrotate, GeoIP cron, and the pipeline systemd units/timers.
+* [`config/ansible/tests/validate-sensor-runtime.yml`](../config/ansible/tests/validate-sensor-runtime.yml) — runs after `deploy_honeypots.yml` with a ~30 s settle window. Asserts Quadlet ownership invariants, container Health (`healthy`), zero log-plugin failure tracebacks, worker write FDs on `cowrie.json` / `dionaea.json`, fresh bronze NDJSON, and zero orphan-UID files.
+* [`config/ansible/tests/validate-canaries.yml`](../config/ansible/tests/validate-canaries.yml) — injects active synthetic probes proving Vector 1-in-1-out delivery, Layer-1 edge filtering (`::1`, RFC 1918, host WAN dropped), and Suricata `sid:9000004` detection with zero TCPv4 invalid-checksum alerts.
+* [`config/ansible/tests/validate-pipeline-cycle.yml`](../config/ansible/tests/validate-pipeline-cycle.yml) — runs after the first 06:00 UTC cycle. Asserts each pipeline unit's `Result=success`, `run_summary` in journal, silver parquet for all expected datasets, all **7** gold tables (including `extracted_iocs`), `.provider_state.json`, zero API-key residue in `enrichment_errors.json`, per-provider risk scores in silver, monotonic composite + scanner cap + GreyNoise RIOT invariants. `target_date` defaults to yesterday UTC; override via `-e target_date=YYYY-MM-DD`.
 
-Visual / browser-driven checks (Discord report rendering, dashboard pages, STIX bundle download) stay manual — see [`validation.md` §7](/docs/validation.md#day-7-reports-stix-and-dashboard).
+Visual / browser-driven checks (Discord report rendering, dashboard pages, STIX bundle download) stay manual — see [`validation.md` §7](validation.md#day-7-reports-stix-and-dashboard).
 
 ---
 
@@ -211,7 +211,7 @@ The pipeline normalizes bronze events to [OCSF v1.3.0](https://schema.ocsf.io/1.
 3. **OCSF metadata** — Generated columns (`class_uid`, `category_uid`, `severity_id`, `activity_id`, `type_uid`, `status_id`) are added based on the dispatched class and event context.
 4. **Passthrough** — Vector tags (`dataset`, `server`, `operation`), GeoIP fields (`geo.*`), and API enrichment columns (`abuseipdb_*`, `greynoise_*`, `shodan_*`, `vt_*`) pass through untouched.
 
-The OCSF schema contract is defined in [`models/ocsf.py`](/pipeline/src/lantana/models/ocsf.py). Per-dataset normalization logic (class dispatch, field mapping, and metadata generation) is in [`models/normalize.py`](/pipeline/src/lantana/models/normalize.py).
+The OCSF schema contract is defined in [`models/ocsf.py`](../pipeline/src/lantana/models/ocsf.py). Per-dataset normalization logic (class dispatch, field mapping, and metadata generation) is in [`models/normalize.py`](../pipeline/src/lantana/models/normalize.py).
 
 ---
 
@@ -219,7 +219,7 @@ The OCSF schema contract is defined in [`models/ocsf.py`](/pipeline/src/lantana/
 
 Lantana produces shareable intelligence (Discord reports, STIX bundles). The primary OPSEC concern is **external/WAN IP and infrastructure hostname leakage** — the public-facing addresses and hostnames that identify the honeypot on the internet. Only the honeypot owner should know these values.
 
-Four layers enforce this (matching [`AGENTS.md` §3](/AGENTS.md#1-opsec-is-non-negotiable-layers-03)):
+Four layers enforce this (matching [`AGENTS.md` §3](../AGENTS.md#1-opsec-is-non-negotiable-layers-03)):
 
 ### Layer 0: Public Repository Hygiene
 - Tracked files, test fixtures, docs, and commits strictly use RFC 5737 / RFC 3849 / RFC 2606 / RFC 5398 placeholders. Real values live solely inside gitignored/vault-encrypted `inventories/op_<name>/group_vars/all/`.
@@ -232,7 +232,7 @@ Four layers enforce this (matching [`AGENTS.md` §3](/AGENTS.md#1-opsec-is-non-n
 
 ### Layer 2: Silver & Output Redaction (Python Pipeline)
 
-- **Where**: [`common/redact.py`](/pipeline/src/lantana/common/redact.py) during bronze-to-silver enrichment, pre-enrichment URL filtering in [`enrichment/ioc.py`](/pipeline/src/lantana/enrichment/ioc.py), and output verification in [`intel/stix.py`](/pipeline/src/lantana/intel/stix.py).
+- **Where**: [`common/redact.py`](../pipeline/src/lantana/common/redact.py) during bronze-to-silver enrichment, pre-enrichment URL filtering in [`enrichment/ioc.py`](../pipeline/src/lantana/enrichment/ioc.py), and output verification in [`intel/stix.py`](../pipeline/src/lantana/intel/stix.py).
 - **What**: `drop_infrastructure_source_rows()` removes any residual infrastructure-source rows; `redact_infrastructure_ips()` pseudonymizes IP-typed columns (including canonical IPv6 and `::ffff:`-mapped variants) and scrubs attacker-controlled columns against derived WAN IP variants (dotted, non-dotted, PTR, expanded IPv6) and `infrastructure_hostnames`. `validate_no_leaks()` and `_assert_no_infra_leaks()` assert zero leaks across Silver and serialized STIX 2.1 bundles (reporting SHA-256 prefixes only on failure).
 
 ### Layer 3: Air-Gapped Local Dashboard
@@ -297,7 +297,7 @@ All 5 collector pipeline systemd services run as the `nectar` user (UID 2002), w
 
 ### 7.1 Third-Party Integrations
 
-Enrichment providers, their endpoints, free-tier limits, extracted fields, and live-probe workflows live in [`integrations.md`](/docs/integrations.md). Quick reference:
+Enrichment providers, their endpoints, free-tier limits, extracted fields, and live-probe workflows live in [`integrations.md`](integrations.md). Quick reference:
 
 | Stage | Provider | Auth | Free-tier limit |
 |---|---|---|---|
@@ -307,7 +307,7 @@ Enrichment providers, their endpoints, free-tier limits, extracted fields, and l
 | Daily batch                     | VirusTotal       | `x-apikey:` header, required          | 4 req/min, 500/day |
 | Daily batch                     | GreyNoise        | `key:` header, **optional**           | 50 searches per 7 days (unauthenticated) |
 
-See [`integrations.md`](/docs/integrations.md) for endpoint URLs, per-provider field extraction, the probe scripts (`probe-enrichment.py` for HTTP providers, `probe-mmdb.py` for MaxMind), and historical incidents.
+See [`integrations.md`](integrations.md) for endpoint URLs, per-provider field extraction, the probe scripts (`probe-enrichment.py` for HTTP providers, `probe-mmdb.py` for MaxMind), and historical incidents.
 
 ### 7.2 Provider Auth Modes
 
@@ -331,7 +331,7 @@ Uses the [GreyNoise Community API](https://docs.greynoise.io/docs/using-the-grey
 
 ### How to disable a provider
 
-Omit the vault variable (or set it to `""` for key-required providers). The Ansible template at [`profile_collector/templates/secrets.json.j2`](/config/ansible/roles/profile_collector/templates/secrets.json.j2) emits JSON `null`, and the runner skips that provider cleanly with `provider_disabled provider=<name> reason=not_configured`.
+Omit the vault variable (or set it to `""` for key-required providers). The Ansible template at [`profile_collector/templates/secrets.json.j2`](../config/ansible/roles/profile_collector/templates/secrets.json.j2) emits JSON `null`, and the runner skips that provider cleanly with `provider_disabled provider=<name> reason=not_configured`.
 
 ### 7.3 Vault ↔ `secrets.json` nomenclature
 
@@ -350,7 +350,7 @@ Omit the vault variable (or set it to `""` for key-required providers). The Ansi
 }
 ```
 
-Python code keeps short attribute names (`secrets.virustotal`, `secrets.gti`, `secrets.gti_enabled`, `secrets.discord_webhook`, ...) via Pydantic `Field(alias=...)` on [`SecretsConfig`](/pipeline/src/lantana/common/config.py). Consumers don't need to know about the on-disk shape.
+Python code keeps short attribute names (`secrets.virustotal`, `secrets.gti`, `secrets.gti_enabled`, `secrets.discord_webhook`, ...) via Pydantic `Field(alias=...)` on [`SecretsConfig`](../pipeline/src/lantana/common/config.py). Consumers don't need to know about the on-disk shape.
 
 ---
 
@@ -408,7 +408,7 @@ pipeline/
 │   │   ├── charts.py                 # Pure plotly.graph_objects builders (incl. offline world map, zero Pandas)
 │   │   ├── html.py                   # Server-rendered Vigil HTML + help drawers + CSP
 │   │   ├── theme.py                  # Vigil dark/light chart tokens + Plotly config
-│   │   └── static/vigil.css          # Local tailored Vigil stylesheet (zero external URLs)
+│   │   └── static/                   # Packaged local Vigil assets (vigil.css, favicon.svg — zero external URLs)
 │   └── prune.py                      # Datalake-only retention (14d Bronze, 180d Silver/Gold), live statvfs disk %
 └── tests/                            # Tests mirroring src/ structure
 ```

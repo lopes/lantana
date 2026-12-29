@@ -2,7 +2,7 @@
 
 A post-deploy verification walkthrough — from "the playbook said `failed=0`" to "honeypots are actually capturing attacker traffic and the pipeline is producing usable intel." Covers static infrastructure checks, active protocol smoke tests, telemetry, enrichment, reports, and dashboard. Every file, directory, and service is listed explicitly.
 
-> This guide assumes the operation has already been deployed via [`setup.md`](/docs/setup.md) (`deploy_single.yml` + `deploy_honeypots.yml`). For the first-deploy walkthrough — provisioning the server, configuring the inventory, vault, narrative — start there.
+> This guide assumes the operation has already been deployed via [`setup.md`](setup.md) (`deploy_single.yml` + `deploy_honeypots.yml`). For the first-deploy walkthrough — provisioning the server, configuring the inventory, vault, narrative — start there.
 
 ## Executable validation (the fast path)
 
@@ -159,7 +159,7 @@ below close that loop manually. For each protocol:
 
 Replace `<host>` with `network.honeywall.wan.ipv4` from your
 inventory. Run probes from a workstation outside the operation's
-internal prefixes (see [AGENTS.md §3 — OPSEC](/AGENTS.md#1-opsec-is-non-negotiable-layers-03)). Note your
+internal prefixes (see [AGENTS.md §3 — OPSEC](../AGENTS.md#1-opsec-is-non-negotiable-layers-03)). Note your
 workstation's egress IP first — you'll match against it in the logs:
 
 ```bash
@@ -175,7 +175,7 @@ nmap -sV -Pn -p 21,22,23,80,135,445,1433,3306 <host>
 Cross-check each banner against `narrative.services.<svc>` in your
 operation's `narrative.yml`. Mismatches mean a stale render, a template
 not consuming the narrative, or — for MSSQL — the upstream module
-hard-coding the version (documented in [docs/honeypots.md](/docs/honeypots.md#known-limitations)).
+hard-coding the version (documented in [docs/honeypots.md](honeypots.md#known-limitations)).
 
 #### SSH 22 — Cowrie
 
@@ -691,10 +691,10 @@ sudo -u nectar /opt/lantana/pipeline/venv/bin/lantana-dashboard
 cd pipeline && uv run python ../scripts/run-dashboard-local.py
 ```
 
-Then on your workstation, open <http://localhost:8501> and verify the window picker (`Day` / `7d` / `30d` / `Custom` / `All`), the dark/light theme toggle, and all 5 views (legacy paths like `/stix` and `/geography` cleanly `302` redirect to the corresponding anchored section):
+Then on your workstation, open <http://localhost:8501> and verify the window picker (`Latest` / `Last 7d` / `Last 30d` / `Custom Range` / `All-Time`), the dark/light theme toggle, and all 5 views (legacy paths like `/stix` and `/geography` cleanly `302` redirect to the corresponding anchored section):
 
 - **Overview (`/overview`):** Telemetry pulse KPIs (events, IPs, auth, commands, malware, C2s, findings) with `<details>` help drawers from `notify/explanations.py`, multi-day trend, auth outcome donut, events-by-class bar, and top commands / top IDS rules highlights.
-- **Attackers (`/attackers`):** Risk buckets (`RISK_HIGH_THRESHOLD = 70`, `RISK_THRESHOLD = 40`) + monotonic formula drawer linking [`docs/risk-scoring.md`](/docs/risk-scoring.md), composite/behavioral/enrichment histograms, offline MaxMind GeoLite2 world map + Top Countries/Cities/ASNs (`#geo-origins`, collapsing to a compact warning callout when GeoLite2 is unset), and searchable Scored IP table.
+- **Attackers (`/attackers`):** Risk buckets (`RISK_HIGH_THRESHOLD = 70`, `RISK_THRESHOLD = 40`) + monotonic formula drawer linking [`docs/risk-scoring.md`](risk-scoring.md), composite/behavioral/enrichment histograms, offline MaxMind GeoLite2 world map + Top Countries/Cities/ASNs (`#geo-origins`, collapsing to a compact warning callout when GeoLite2 is unset), and searchable Scored IP table.
 - **Behavior (`/behavior`):** Escalation funnel (Scan / Credential / Authenticated / Interactive), Stage-vs-Time scatter, multi-day persistence, Top Credentials + Post-Auth Commands + shared-credential `campaign_clusters` (`#cred-lists`), and Suricata Detection Findings (`#find-summary`, decoder SIDs `2200000-2260999` excluded, top rules + Pareto).
 - **Intel & Export (`/intel`):** Durable IOCs (`#ioc-summary`: outbound C2 IPs, post-auth stager URLs & domains, malware SHA-256 hashes with `vhash` clusters, SSH keys), live STIX 2.1 bundle composition (`#stix-export`, fail-closed when `reporting.json` is unavailable), one-click `/download/stix` (`.json`), and `/download/iocs.csv.gz` raw IOC export.
 - **System Health (`/health`):** 3rd-party API integration config and last-run status, **Sensor Egress** containment indicator (read-only host `sensor-egress.log` count with zero WAN-IP exposure, escalating non-canary drops to Critical `sensor_egress_blocked`), scheduled pipeline unit timings, Bronze/Silver dataset liveness, live non-root `statvfs` disk headroom, per-tier datalake storage footprint, and recent sanitized error messages (zero secret values exposed).
@@ -703,7 +703,7 @@ Then on your workstation, open <http://localhost:8501> and verify the window pic
 
 ### 7.4 Multi-day progression
 
-With `read_gold_range()`, the Vigil dashboard aggregates `behavioral_progression` across any selected window (`7d`, `30d`, `custom`, or `all`) and flags IPs active across 2+ days. There is no `behavioral_progression_multiday` gold table — per-stage lossless slow-burn detection remains tracked on the [README Roadmap](/README.md#roadmap).
+With `read_gold_range()`, the Vigil dashboard aggregates `behavioral_progression` across any selected window (`7d`, `30d`, `custom`, or `all`) and flags IPs active across 2+ days. There is no `behavioral_progression_multiday` gold table — per-stage lossless slow-burn detection remains tracked on the [README Roadmap](../README.md#roadmap).
 
 ---
 
@@ -723,6 +723,6 @@ With `read_gold_range()`, the Vigil dashboard aggregates `behavioral_progression
 
 ## Post-v1.5 Analytical Follow-Ups
 
-The v1.5 release ships self-owned pinned GHCR honeypot images, Dionaea `lantana_json` (attributed binaries, download URLs, MSSQL/MySQL `sql_command`, structured HTTP POST bodies), monotonic behavioral-anchored risk scoring, durable STIX 2.1 IOCs (`extracted_iocs`), stateless D-1/D-2 dead-man's-switch alerting, decoupled 14d/180d retention, and the 5-view air-gapped Vigil dashboard (`Overview`, `Attackers`, `Behavior`, `Intel & Export`, `Health`) with 5 date windows. Remaining roadmap items tracked on the [README Roadmap](/README.md#roadmap):
+The v1.5 release ships self-owned pinned GHCR honeypot images, Dionaea `lantana_json` (attributed binaries, download URLs, MSSQL/MySQL `sql_command`, structured HTTP POST bodies), monotonic behavioral-anchored risk scoring, durable STIX 2.1 IOCs (`extracted_iocs`), stateless D-1/D-2 dead-man's-switch alerting, decoupled 14d/180d retention, and the 5-view air-gapped Vigil dashboard (`Overview`, `Attackers`, `Behavior`, `Intel & Export`, `Health`) with 5 date windows. Remaining roadmap items tracked on the [README Roadmap](../README.md#roadmap):
 
 - **Lossless multi-day slow-burn detection**: streaming or per-day stage-timestamp persistence to replace the window-rollup proxy without risking collector OOMs.
