@@ -44,7 +44,8 @@ MALWARE_PERSISTENCE_VALID_DAYS: int = 90
 VERIFIED_OUTBOUND_CONFIDENCE: int = 80
 
 _IPV4_EXTRACT_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-_IPV6_EXTRACT_RE = re.compile(r"\b(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}\b")
+_IPV6_TOKEN_RE = re.compile(r"[0-9A-Fa-f:.]+")
+_MAX_IPV6_LEN = 45
 
 # TLP marking definition IDs (predefined by STIX)
 _TLP_MAP: dict[str, stix2.MarkingDefinition] = {
@@ -119,6 +120,22 @@ def _ip_stix_pattern(ip: str) -> str:
     return f"[ipv4-addr:value = '{escaped}']"
 
 
+def _extract_ip_tokens(text: str) -> set[str]:
+    """Extract candidate IPv4 and IPv6 tokens in linear time (ReDoS-safe)."""
+    tokens: set[str] = set(_IPV4_EXTRACT_RE.findall(text))
+    for raw in _IPV6_TOKEN_RE.findall(text):
+        if ":" not in raw:
+            continue
+        token = raw.strip(".")
+        if token.startswith(":") and (not token.startswith("::") or token.startswith(":::")):
+            token = token[1:]
+        if token.endswith(":") and (not token.endswith("::") or token.endswith(":::")):
+            token = token[:-1]
+        if ":" in token and len(token) <= _MAX_IPV6_LEN:
+            tokens.add(token)
+    return tokens
+
+
 def _assert_no_infra_leaks(serialized_bundle: str, reporting: ReportingConfig) -> None:
     """Raise ValueError if any infra IP, variant, CIDR member, or hostname appears in STIX JSON.
 
@@ -160,9 +177,7 @@ def _assert_no_infra_leaks(serialized_bundle: str, reporting: ReportingConfig) -
             continue
 
     if cidr_nets or parsed_infra:
-        ip_tokens = set(_IPV4_EXTRACT_RE.findall(serialized_bundle)) | set(
-            _IPV6_EXTRACT_RE.findall(serialized_bundle)
-        )
+        ip_tokens = _extract_ip_tokens(serialized_bundle)
         for token in ip_tokens:
             try:
                 addr = ipaddress.ip_address(token)

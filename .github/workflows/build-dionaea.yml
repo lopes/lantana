@@ -38,11 +38,12 @@ jobs:
       short_sha: ${{ steps.meta.outputs.short_sha }}
       epoch: ${{ steps.meta.outputs.epoch }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Compute upstream short SHA
         id: meta
@@ -51,7 +52,7 @@ jobs:
           echo "epoch=$(date -u +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Build local candidate image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: containers/dionaea
           file: containers/dionaea/Containerfile
@@ -195,9 +196,10 @@ jobs:
             docker logs "$CID" || true
             exit 1
           fi
-          if docker logs "$CID" 2>&1 | grep -qE "Could not open logfile|Permission denied"; then
+          logs="$(docker logs "$CID" 2>&1)"
+          if grep -qE "Could not open logfile|Permission denied" <<< "$logs"; then
             echo "ERROR: Dionaea logged file permission errors on startup!"
-            docker logs "$CID"
+            printf '%s\n' "$logs"
             exit 1
           fi
           if [ -d "$TMPDIR/lib/bistreams" ] && [ -n "$(ls -A "$TMPDIR/lib/bistreams" 2>/dev/null)" ]; then
@@ -219,21 +221,22 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push verified image to GHCR
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: containers/dionaea
           file: containers/dionaea/Containerfile
